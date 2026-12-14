@@ -77,13 +77,17 @@
   };
   var S = App.Slideshow.prototype;
 
-  // Every slide is a fresh weighted random draw from the whole album (no fixed cycle):
-  // on-this-day photos from earlier years weigh 4, photos added in the last three days 2,
-  // favourites 2, everything else 1. The most recent draws (up to half the album, at most 300)
-  // are skipped so nothing repeats soon.
+  // Every slide is a fresh weighted random draw from the whole album (no fixed cycle). Weights
+  // multiply: photos taken in RECENT_YEAR or later x3 (older x1), on-this-day from an earlier
+  // year x4, added to the album in the last three days x1.5, favourites x2. The most recent draws
+  // (up to half the album, at most 300) are skipped so nothing repeats soon.
+  var RECENT_YEAR = 2024;
   function weight(p) {
     var m = App.photoMeta(p);
-    return (m.onThisDay ? 4 : m.fresh ? 2 : 1) * (p.fav ? 2 : 1);
+    var w = +p.date.slice(0, 4) >= RECENT_YEAR ? 3 : 1;
+    if (m.onThisDay) w *= 4;
+    else if (m.fresh) w *= 1.5;
+    return w * (p.fav ? 2 : 1);
   }
   S.refill = function () { this.recent = []; };
   S.take = function (pred) {
