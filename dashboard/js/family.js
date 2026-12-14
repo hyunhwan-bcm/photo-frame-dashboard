@@ -267,6 +267,7 @@ import ICAL from 'ical.js';
   function soft(p) { return p.catch(function (err) { console.log('family: ' + err.message); }); }
   // On the kiosk (page served from the APK) use the real clock instead of the demo time.
   window.FAMILY_LIVE = location.host === '127.0.0.1:8765';
+  if (window.FAMILY_LIVE) document.documentElement.classList.add('family-live');
   window.FAMILY_READY = Promise.all([soft(loadPhotos()), soft(loadCalendar()), soft(loadShopping()), soft(loadPlace().catch(function () {}).then(loadWeather)), soft(loadNews()), soft(loadScw())]);
   // The kiosk syncs every 30 minutes; pick up new photos and events without a reload, and
   // reload the page once a night so long-running views start fresh.

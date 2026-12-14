@@ -309,3 +309,32 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
 }
 .diag b { color: #fff; }
 .diag u { text-decoration: none; color: #aaa; }
+
+/* On the family kiosk, touching the night clock shows the dashboard in a dark red theme built
+   from the design tokens instead of the invert filter above (which turns photos into negatives).
+   Photos and videos go black-and-white and dim. */
+.family-live .stage[data-mode="nightdash"] {
+  --paper: #000000;
+  --paper-2: #0C0504;
+  --card: #140806;
+  --ink: #D8321F;
+  --ink-rgb: 216 50 31;
+  --ink-2: #B32A1A;
+  --mute: #7E2216;
+  --line: #3A120C;
+  --c: #D8321F;
+  --c-rgb: 216 50 31;
+  --c-ink: #000000;
+  background: #000;
+  color: var(--ink);
+}
+.family-live .stage[data-mode="nightdash"] > .rail,
+.family-live .stage[data-mode="nightdash"] > .views { filter: none; }
+.family-live .stage[data-mode="nightdash"] img,
+.family-live .stage[data-mode="nightdash"] video { filter: grayscale(1) brightness(.7); }
+.family-live .stage[data-mode="nightdash"] .hf-hn-h i,
+.family-live .stage[data-mode="nightdash"] .hn-logo { background: var(--ink); color: #000; }
+.family-live .stage[data-mode="nightdash"] .hf-hn-n,
+.family-live .stage[data-mode="nightdash"] .hf-hn small,
+.family-live .stage[data-mode="nightdash"] .hn-rank,
+.family-live .stage[data-mode="nightdash"] .hn-meta b { color: var(--ink); }
