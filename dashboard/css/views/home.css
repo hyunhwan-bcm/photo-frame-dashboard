@@ -108,3 +108,10 @@
 .h-st-row span { color: var(--ink-2); }
 .h-st-row.is-warn { color: #B45F00; font-weight: 800; }
 .h-st-row.is-warn span { color: inherit; }
+/* Weather details card (replaces chores when live weather is loaded) */
+.h-wxd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px; margin-top: 2px; }
+.h-wxd-cell { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; }
+.h-wxd-cell .i { grid-row: 1 / span 2; opacity: .7; }
+.h-wxd-cell span { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
+.h-wxd-cell b { font-size: 22px; line-height: 1.1; }
+.h-wxd-tmrw { font-size: 15px; opacity: .75; margin-top: 4px; }

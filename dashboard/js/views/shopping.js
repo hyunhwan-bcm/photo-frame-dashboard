@@ -26,7 +26,7 @@
       '<span class="s-name"><b>' + App.esc(g.name) + '</b>' + (g.note ? '<small>' + App.esc(g.note) + '</small>' : '') + '</span>' +
       (V.store === 'all' && g.store === 'costco' ? '<span class="s-store">Costco</span>' : '') +
       '</button>' +
-      '<div class="s-qty"><button data-qty="-1" data-id="' + g.id + '" aria-label="Less">' + App.icon('minus', 22) + '</button><span class="num">' + g.qty + '</span><button data-qty="1" data-id="' + g.id + '" aria-label="More">' + App.icon('plus', 22) + '</button></div>' +
+      (D.shopReadOnly ? '' : '<div class="s-qty"><button data-qty="-1" data-id="' + g.id + '" aria-label="Less">' + App.icon('minus', 22) + '</button><span class="num">' + g.qty + '</span><button data-qty="1" data-id="' + g.id + '" aria-label="More">' + App.icon('plus', 22) + '</button></div>') +
       '</div>';
   }
 
@@ -41,7 +41,7 @@
         '<button class="s-drawer-h" data-drawer><span>' + App.icon('check', 22) + ' Got it <b class="num">(' + d.length + ')</b></span><span class="label">' + (V.drawer ? 'Hide' : 'Show') + '</span></button>' +
         (V.drawer ? '<div class="s-drawer-list">' + d.map(function (g) {
           return '<button class="s-got" data-revive="' + g.id + '">' + App.esc(g.name) + '<span class="label">Add back</span></button>';
-        }).join('') + '<button class="btn btn--ghost s-clear" data-clear>Clear ' + d.length + ' checked items</button></div>' : '') +
+        }).join('') + (D.shopReadOnly ? '' : '<button class="btn btn--ghost s-clear" data-clear>Clear ' + d.length + ' checked items</button>') + '</div>' : '') +
         '</div>' : '');
   }
 
@@ -121,6 +121,14 @@
     }).join('');
   }
   function render() {
+    if (D.shopReadOnly) {
+      V.el.innerHTML = '<div class="shop">' +
+        '<header class="s-head"><div><div class="label">iCloud Notes</div><h1 class="serif">Shopping</h1></div><div class="s-count"></div><div class="seg s-stores"></div></header>' +
+        '<div class="s-list"></div>' +
+        '<aside class="s-side"><div class="s-ro serif">Add items in the shared<br><b>Shopping List</b> note<br>on your iPhone.<br><br><small>Checking items off here only marks them on this frame.</small></div></aside></div>';
+      paintList();
+      return;
+    }
     V.el.innerHTML = '<div class="shop">' +
       '<header class="s-head"><div><div class="label">Shared list</div><h1 class="serif">Groceries</h1></div><div class="s-count"></div><div class="seg s-stores"></div></header>' +
       '<div class="s-list"></div>' +
@@ -138,6 +146,7 @@
   }
 
   function add(name) {
+    if (D.shopReadOnly) return;
     name = name.trim();
     var g = find(name, false), msg;
     if (g) {
@@ -174,6 +183,7 @@
       if (!V.pending[g.id]) return;
       delete V.pending[g.id];
       g.done = true;
+      if (App.shopSave) App.shopSave();
       removeRow(g);
       refreshSuggestFor(g);
       App.emit('data');
@@ -184,6 +194,7 @@
         var wasDone = g.done;
         delete V.pending[g.id];
         g.done = false;
+        if (App.shopSave) App.shopSave();
         if (wasDone) paintList();
         else { var r = V.el.querySelector('.s-list [data-id="' + g.id + '"]'); if (r) r.classList.remove('is-checking'); }
         refreshSuggestFor(g);
@@ -212,9 +223,10 @@
     if ((t = e.target.closest('[data-drawer]'))) { V.drawer = !V.drawer; return paintList(); }
     if ((t = e.target.closest('[data-revive]'))) {
       var r = D.groceries.filter(function (x) { return x.id === t.dataset.revive; })[0];
-      r.done = false; paintList(); paintSuggest(); App.emit('data');
+      r.done = false; if (App.shopSave) App.shopSave(); paintList(); if (!D.shopReadOnly) paintSuggest(); App.emit('data');
       return App.toast('Added back <b>' + App.esc(r.name) + '</b>', { icon: 'cart', ms: 2500 });
     }
+    if (D.shopReadOnly) return;
     if ((t = e.target.closest('[data-clear]'))) {
       var gone = done();
       D.groceries = D.groceries.filter(function (x) { return gone.indexOf(x) < 0; });

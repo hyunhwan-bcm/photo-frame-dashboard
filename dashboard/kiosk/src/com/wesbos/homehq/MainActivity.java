@@ -190,6 +190,7 @@ public class MainActivity extends Activity {
     applyHomeFlag(getIntent());
     applyBootanimFlag(getIntent());
     applyBootFlag(getIntent());
+    applyFamilyFlags(getIntent());
     keepNavigationEnabled();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -374,6 +375,7 @@ public class MainActivity extends Activity {
     applyBootFlag(intent);
     applyMenuButtonFlag(intent);
     applyBootanimFlag(intent);
+    applyFamilyFlags(intent);
     String url = urlFrom(intent);
     if (url != null) {
       closePortal();
@@ -449,6 +451,7 @@ public class MainActivity extends Activity {
     if (path.contains("..") || path.contains("//")) {
       return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
     }
+    if (path.startsWith("/family/")) return familyFile(path, headers);
     try {
       InputStream in = getAssets().open(LOCAL_ASSETS + path);
       return new WebResourceResponse(mimeFor(path), "utf-8", 200, "OK", headers, in);
@@ -456,6 +459,47 @@ public class MainActivity extends Activity {
       Log.w(TAG, "No bundled file for " + path);
       return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
     }
+  }
+
+  /**
+   * "album" (iCloud shared-album link) and "calendar" (webcal:// link) extras are saved, then
+   * FamilySync keeps local copies. An empty value forgets the source.
+   */
+  private void applyFamilyFlags(Intent intent) {
+    android.content.SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+    for (String key : new String[] {FamilySync.PREF_ALBUM, FamilySync.PREF_CALENDAR, FamilySync.PREF_NOTE}) {
+      String v = intent.getStringExtra(key);
+      if (v == null) continue;
+      if (v.isEmpty()) e.remove(key); else e.putString(key, v);
+      Log.i(TAG, "Saved family " + key);
+    }
+    e.apply();
+    FamilySync.start(this);
+  }
+
+  /** /family/photos.json, /family/photo/<name>.jpg and /family/calendar.ics from FamilySync. */
+  private WebResourceResponse familyFile(String path, Map<String, String> headers) {
+    java.io.File f = null;
+    String mime = "application/json";
+    if (path.equals("/family/photos.json")) {
+      f = new java.io.File(FamilySync.photoDir(this), FamilySync.INDEX);
+    } else if (path.equals("/family/shopping.json")) {
+      f = FamilySync.shoppingFile(this);
+    } else if (path.equals("/family/calendar.ics")) {
+      f = FamilySync.calendarFile(this);
+      mime = "text/calendar";
+    } else if (path.startsWith("/family/photo/") && path.matches("/family/photo/[A-Za-z0-9-]+\\.(jpg|mp4)")) {
+      f = new java.io.File(FamilySync.photoDir(this), path.substring("/family/photo/".length()));
+      mime = path.endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+      headers.put("Cache-Control", "max-age=31536000");
+    }
+    try {
+      if (f != null && f.isFile()) {
+        return new WebResourceResponse(mime, "utf-8", 200, "OK", headers, new java.io.FileInputStream(f));
+      }
+    } catch (IOException ignored) {
+    }
+    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
   }
 
   static String mimeFor(String path) {

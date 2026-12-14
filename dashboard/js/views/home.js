@@ -95,7 +95,25 @@
   }
   App.ring = ring;
 
+  // Weather details in place of the chores card when real weather is loaded (family.js).
+  function wxDetails() {
+    var W = D.weather, t = W.tomorrow;
+    function cell(icon, label, value) {
+      return '<div class="h-wxd-cell">' + App.icon(icon, 22) + '<span>' + label + '</span><b class="num">' + value + '</b></div>';
+    }
+    return '<div class="label">Weather · Houston</div><div class="h-wxd">' +
+      cell('thermo', 'Feels like', W.feels + '°') +
+      cell('rain', 'Humidity', W.humidity + '%') +
+      cell('cloud', 'Rain today', W.rain + '%') +
+      cell('partly', 'Wind', W.wind + ' mph') +
+      cell('sun', 'UV index', W.uv) +
+      cell('moon', 'Sunset', App.fmt.time(W.sunset)) +
+      '</div>' +
+      (t ? '<div class="h-wxd-tmrw">Tomorrow <b>' + t.hi + '° / ' + t.lo + '°</b> · rain ' + t.rain + '%</div>' : '');
+  }
+
   function chores() {
+    if (D.weather.sunset) return wxDetails();
     var r = App.currentRoutine();
     var who = D.people.map(function (p) { return p.id; }).concat(['any']);
     return '<div class="label">Chores · ' + r.name + '</div><div class="h-rings">' + who.map(function (id) {
@@ -138,6 +156,7 @@
     el.querySelector('.h-hero-slot').innerHTML = hero();
     el.querySelector('.h-lanes').innerHTML = lanes();
     el.querySelector('.h-chores').innerHTML = chores();
+    if (D.weather.sunset) el.querySelector('.h-chores').removeAttribute('data-go');
     el.querySelector('.h-shop').innerHTML = shopping();
     el.querySelector('.h-status').innerHTML = status();
   }

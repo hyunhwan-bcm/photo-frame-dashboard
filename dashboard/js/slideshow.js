@@ -4,6 +4,7 @@
   var D = window.DATA;
 
   function src(p, big) {
+    if (p.src) return p.src;
     var w = p.o === 'p' ? 800 : 1600, h = p.o === 'p' ? 1200 : 1000;
     if (!big) { w = Math.round(w / 2); h = Math.round(h / 2); }
     return App.img(p.seed, w, h);
@@ -15,7 +16,7 @@
     var d = parseDate(p), now = App.now();
     var years = now.getFullYear() - d.getFullYear();
     var onThisDay = d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    var kicker = onThisDay ? years + (years === 1 ? ' year' : ' years') + ' ago today' : (years > 0 ? years + (years === 1 ? ' year ago' : ' years ago') : 'This year');
+    var kicker = onThisDay && years === 0 ? 'Today' : onThisDay ? years + (years === 1 ? ' year' : ' years') + ' ago today' : (years > 0 ? years + (years === 1 ? ' year ago' : ' years ago') : 'This year');
     return {
       date: App.fmt.month(d) + ' ' + d.getDate() + ', ' + d.getFullYear(),
       monthYear: App.fmt.month(d) + ' ' + d.getFullYear(),
@@ -44,6 +45,11 @@
   var BUILD = {
     cover: function (ps, o) {
       var p = ps[0];
+      if (p.video) {
+        return '<div class="slide slide--fit"><img class="blurfill" src="' + src(p) + '" alt="">' +
+          '<video class="fitimg" src="' + p.video + '" poster="' + src(p, true) + '" autoplay muted loop playsinline></video>' +
+          (o.captions ? caption(ps) : '') + '</div>';
+      }
       if (p.o === 'p') {
         return '<div class="slide slide--fit"><img class="blurfill" src="' + src(p) + '" alt=""><img class="fitimg" src="' + src(p, true) + '" alt="">' + (o.captions ? caption(ps) : '') + '</div>';
       }
@@ -91,9 +97,11 @@
     var first = this.take();
     if (!first) return null;
     var self = this;
-    function sibling(pred) {
+    function sibling(pred0) {
+      var pred = function (x) { return !x.video && pred0(x); }; // videos only play full-frame
       return self.take(pred) || D.photos.filter(function (x) { return x !== first && pred(x); })[0];
     }
+    if (first.video) return { layout: 'cover', photos: [first] };
     if (layout === 'auto') {
       if (first.o === 'p') layout = D.photos.some(function (x) { return x !== first && x.tag === first.tag; }) ? 'pair' : 'polaroid';
       else layout = n % 5 === 3 ? 'collage' : n % 5 === 4 ? 'polaroid' : 'cover';
