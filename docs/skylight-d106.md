@@ -66,7 +66,7 @@ adb shell am start -n com.wesbos.homehq/.MainActivity \
 ```
 
 - Album: needs "Public Website" on; synced every 30 min to `/sdcard/Pictures/가족사진/`, photos
-  scaled to 1600 px, videos as the 720p derivative. Uses the endpoints icloud.com's album page
+  scaled to 1600 px, videos as the 360p derivative (720p if there is none). Uses the endpoints icloud.com's album page
   uses (undocumented).
 - Note: must be shared as "anyone with the link"; read-only on the frame (checks are local).
 - Calendar: published (public) calendar, expanded with `ical.js`.
@@ -75,5 +75,5 @@ adb shell am start -n com.wesbos.homehq/.MainActivity \
   (its RSS feed, fetched by the kiosk).
 - Hacker News: front page from `api.hackerwebapp.com/news`.
 
-The dashboard bundled with `KIOSK_SITE=dist` builds fine; on the RK3126C a 720p H.264 video
+The dashboard bundled with `KIOSK_SITE=dist` builds fine; on the RK3126C a 720p H.264 video (since switched to 360p to save space)
 from the album played in WebView 106 through the kiosk's intercepted `/family/` responses.

@@ -51,6 +51,7 @@ final class FamilySync {
   static final String SCW_URL = "https://spacecityweather.com/feed/";
   /** "lat,lon,label" for the weather, e.g. a ZIP centroid; kept on the frame, not in the repo. */
   static final String PREF_PLACE = "place";
+  static final String PREF_VIDEO_360 = "video_360";
   // Hacker News front page via the node-hnapi service behind hackerwebapp.com.
   static final String NEWS_URL = "https://api.hackerwebapp.com/news";
   static final String FOLDER = "가족사진";
@@ -301,6 +302,12 @@ final class FamilySync {
     if (stream == null) throw new IOException("album host redirects did not settle");
 
     File dir = photoDir(c);
+    // Earlier builds saved 720p videos; drop them once so they come back as 360p.
+    if (!p.getBoolean(PREF_VIDEO_360, false)) {
+      File[] old = dir.listFiles();
+      if (old != null) for (File f : old) if (f.getName().endsWith(".mp4")) f.delete();
+      p.edit().putBoolean(PREF_VIDEO_360, true).apply();
+    }
     JSONArray photos = stream.optJSONArray("photos");
     if (photos == null) photos = new JSONArray();
 
@@ -339,10 +346,11 @@ final class FamilySync {
         String guid = ph.getString("photoGuid");
         try {
           if (isVideo(ph)) {
-            // Poster frame first (it is what the photo tiles show), then the 720p (or 360p) movie.
+            // Poster frame first (it is what the photo tiles show), then the 360p movie (about a
+            // third of the 720p size; plenty for a 1280x800 panel), 720p only if there is no 360p.
             String poster = url(items, checksumOf(ph, "PosterFrame"));
-            String movie = url(items, checksumOf(ph, "720p"));
-            if (movie == null) movie = url(items, checksumOf(ph, "360p"));
+            String movie = url(items, checksumOf(ph, "360p"));
+            if (movie == null) movie = url(items, checksumOf(ph, "720p"));
             if (poster == null || movie == null) continue;
             saveScaled(get(poster), new File(dir, guid + ".jpg"));
             writeAtomically(new File(dir, guid + ".mp4"), get(movie));
