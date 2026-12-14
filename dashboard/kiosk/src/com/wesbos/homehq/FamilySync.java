@@ -46,8 +46,9 @@ final class FamilySync {
   static final String PREF_ALBUM_HOST = "album_host";
   static final String PREF_NOTE = "note";
   static final String SHOPPING_FILE = "shopping.json";
-  static final String NEWS_FILE = "news.xml";
-  static final String NEWS_URL = "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml";
+  static final String NEWS_FILE = "hn.json";
+  // Hacker News front page via the node-hnapi service behind hackerwebapp.com.
+  static final String NEWS_URL = "https://api.hackerwebapp.com/news";
   static final String FOLDER = "가족사진";
   static final String INDEX = "index.json";
   static final String CALENDAR_FILE = "calendar.ics";
@@ -116,8 +117,9 @@ final class FamilySync {
       }
     }
     try {
-      byte[] rss = get(NEWS_URL);
-      if (new String(rss, StandardCharsets.UTF_8).contains("<rss")) writeAtomically(newsFile(c), rss);
+      byte[] news = get(NEWS_URL);
+      new JSONArray(new String(news, StandardCharsets.UTF_8)); // only keep a valid list
+      writeAtomically(newsFile(c), news);
     } catch (Exception e) {
       Log.w(TAG, "news sync failed: " + e);
     }

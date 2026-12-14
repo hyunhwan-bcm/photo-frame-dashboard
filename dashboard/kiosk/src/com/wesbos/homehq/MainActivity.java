@@ -483,9 +483,8 @@ public class MainActivity extends Activity {
     String mime = "application/json";
     if (path.equals("/family/photos.json")) {
       f = new java.io.File(FamilySync.photoDir(this), FamilySync.INDEX);
-    } else if (path.equals("/family/news.xml")) {
+    } else if (path.equals("/family/hn.json")) {
       f = FamilySync.newsFile(this);
-      mime = "application/xml";
     } else if (path.equals("/family/shopping.json")) {
       f = FamilySync.shoppingFile(this);
     } else if (path.equals("/family/calendar.ics")) {

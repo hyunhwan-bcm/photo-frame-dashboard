@@ -147,7 +147,7 @@
       '<div class="h-st-row">' + App.icon('thermo', 24) + '<b class="num">' + D.climate.current + '°</b><span>inside</span></div>';
   }
 
-  // ---- family layout (kiosk with real data): big photo, upcoming events, NYT headlines
+  // ---- family layout (kiosk with real data): big photo, upcoming events, Hacker News
   function upcoming() {
     var now = App.now(), today = App.dayStart(now), end = App.addDays(today, 30);
     var list = D.events.filter(function (e) { return e.end > now && e.start < end; }).slice(0, 4);
@@ -165,9 +165,10 @@
   }
   function news() {
     var n = (D.news || []).slice(0, 3);
-    return '<div class="label">The New York Times</div>' + (n.length ? '<ul class="hf-news">' + n.map(function (x) {
-      return '<li>' + (x.section ? '<small>' + App.esc(x.section) + '</small>' : '') + '<b class="serif">' + App.esc(x.title) + '</b></li>';
-    }).join('') + '</ul>' : '<div class="h-free"><i>Headlines load when the frame is online.</i></div>');
+    return '<div class="label hf-hn-h"><i>Y</i>Hacker News</div>' + (n.length ? '<ol class="hf-hn">' + n.map(function (x, k) {
+      return '<li><span class="hf-hn-n num">' + (k + 1) + '</span><div><b>' + App.esc(x.title) + '</b>' +
+        '<small>' + x.points + ' points · ' + x.comments + ' comments' + (x.domain ? ' · ' + App.esc(x.domain) : '') + '</small></div></li>';
+    }).join('') + '</ol>' : '<div class="h-free"><i>Stories load when the frame is online.</i></div>');
   }
   function paintFamily() {
     var el = V.el;

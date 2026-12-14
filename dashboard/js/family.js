@@ -185,17 +185,15 @@ import ICAL from 'ical.js';
     });
   });
 
-  // New York Times home-page headlines (RSS fetched by the kiosk).
+  // Hacker News front page (fetched by the kiosk from api.hackerwebapp.com).
   function loadNews() {
-    return fetchOk('/family/news.xml', 'text').then(function (xml) {
-      var doc = new DOMParser().parseFromString(xml, 'application/xml');
-      D.news = Array.prototype.slice.call(doc.querySelectorAll('item'), 0, 12).map(function (it) {
-        function t(sel) { var n = it.querySelector(sel); return n ? n.textContent.trim() : ''; }
-        // Section from the article URL (/2026/12/13/world/…); <category> holds keyword tags.
-        var m = /nytimes\.com\/\d{4}\/\d\d\/\d\d\/([a-z-]+)\//.exec(t('link'));
-        var section = m ? m[1].replace(/-/g, ' ') : '';
-        return { title: t('title'), desc: t('description'), date: new Date(t('pubDate')), section: section };
-      }).filter(function (n) { return n.title; });
+    return fetchOk('/family/hn.json', 'json').then(function (list) {
+      D.news = (list || []).filter(function (x) { return x.title; }).slice(0, 10).map(function (x) {
+        return {
+          title: x.title, domain: x.domain || '', points: x.points || 0,
+          comments: x.comments_count || 0, user: x.user || '', ago: x.time_ago || ''
+        };
+      });
       if (window.App && App.emit) App.emit('data');
     });
   }
