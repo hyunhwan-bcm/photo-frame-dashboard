@@ -1,0 +1,32 @@
+/* Weather detail: forecast on the left, Space City Weather on the right */
+.wx { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; min-height: 0; }
+.wx-left { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.wx-now { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 3px solid var(--ink); }
+.wx-temp { font-size: 76px; line-height: .85; letter-spacing: -.03em; }
+.wx-now b { display: block; font-size: 22px; font-weight: 800; margin: 2px 0 4px; }
+.wx-now small { display: block; font-size: 14px; color: var(--ink-2); line-height: 1.45; }
+.wx-hours { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; }
+.wx-hr { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.wx-hr span { font-weight: 700; color: var(--mute); text-transform: uppercase; font-size: 12px; }
+.wx-hr b { font-size: 16px; }
+.wx-hr small { color: #1F6FEB; font-size: 11px; min-height: 13px; }
+.wx-hr.is-wet .i { color: #1F6FEB; }
+.wx-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.wx-day { flex: 1; display: grid; grid-template-columns: 58px 30px 1fr 40px 34px 1.1fr 34px; align-items: center; gap: 8px; border-top: 1px solid var(--line); font-size: 16px; }
+.wx-day > b { font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .05em; }
+.wx-day-t { color: var(--ink-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-day-p { color: var(--mute); font-size: 13px; text-align: right; }
+.wx-day-p.is-wet { color: #1F6FEB; font-weight: 700; }
+.wx-lo { color: var(--mute); text-align: right; }
+.wx-hi { font-weight: 800; }
+.wx-bar { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
+.wx-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #5B8DEF, #F2A33A); }
+.wx-scw { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; padding: 20px 24px; }
+.wx-scw h2 { font-size: 30px; line-height: 1.1; margin: 6px 0 12px; }
+.wx-scw-body { font-size: 17px; line-height: 1.5; }
+.wx-scw-body p, .wx-scw-body ul, .wx-scw-body ol, .wx-scw-body figure { margin: 0 0 12px; }
+.wx-scw-body ul, .wx-scw-body ol { padding-left: 22px; }
+.wx-scw-body h2, .wx-scw-body h3, .wx-scw-body h4 { font-size: 20px; font-weight: 800; margin: 18px 0 6px; }
+.wx-scw-body img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+.wx-scw-body figcaption { font-size: 13px; color: var(--mute); margin-top: 4px; }
+.wx-scw-empty { font-family: var(--serif); font-size: 24px; color: var(--mute); padding: 30px 0; }

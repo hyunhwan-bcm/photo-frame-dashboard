@@ -101,7 +101,7 @@
     function cell(icon, label, value) {
       return '<div class="h-wxd-cell">' + App.icon(icon, 22) + '<span>' + label + '</span><b class="num">' + value + '</b></div>';
     }
-    return '<div class="label">Weather · Houston</div><div class="h-wxd">' +
+    return '<div class="label">Weather · ' + App.esc(W.place || 'Houston') + '</div><div class="h-wxd">' +
       cell('thermo', 'Feels like', W.feels + '°') +
       cell('rain', 'Humidity', W.humidity + '%') +
       cell('cloud', 'Rain today', W.rain + '%') +
@@ -205,12 +205,12 @@
       if (!el.firstChild && window.FAMILY_LIVE) {
         el.innerHTML = '<div class="home home--family">' +
           '<div class="h-clock" data-go="calendar"></div>' +
-          '<div class="h-weather"></div>' +
+          '<div class="h-weather" data-go="weather"></div>' +
           '<button class="h-photo hf-photo" data-go="photos"><div class="h-photo-stage"></div><div class="h-photo-cap"></div></button>' +
           '<div class="hf-side">' +
           '  <div class="hf-upcoming card" data-go="calendar"></div>' +
           '  <div class="hf-newsbox card" data-go="hn"></div>' +
-          '  <div class="h-duo"><div class="h-chores card"></div><button class="h-shop card" data-go="shopping"></button></div>' +
+          '  <div class="h-duo"><div class="h-chores card" data-go="weather"></div><button class="h-shop card" data-go="shopping"></button></div>' +
           '</div></div>';
       } else if (!el.firstChild) {
         el.innerHTML = '<div class="home">' +

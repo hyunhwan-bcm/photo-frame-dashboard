@@ -47,6 +47,10 @@ final class FamilySync {
   static final String PREF_NOTE = "note";
   static final String SHOPPING_FILE = "shopping.json";
   static final String NEWS_FILE = "hn.json";
+  static final String SCW_FILE = "scw.xml";
+  static final String SCW_URL = "https://spacecityweather.com/feed/";
+  /** "lat,lon,label" for the weather, e.g. a ZIP centroid; kept on the frame, not in the repo. */
+  static final String PREF_PLACE = "place";
   // Hacker News front page via the node-hnapi service behind hackerwebapp.com.
   static final String NEWS_URL = "https://api.hackerwebapp.com/news";
   static final String FOLDER = "가족사진";
@@ -123,6 +127,12 @@ final class FamilySync {
     } catch (Exception e) {
       Log.w(TAG, "news sync failed: " + e);
     }
+    try {
+      byte[] scw = get(SCW_URL);
+      if (new String(scw, StandardCharsets.UTF_8).contains("<rss")) writeAtomically(scwFile(c), scw);
+    } catch (Exception e) {
+      Log.w(TAG, "space city weather sync failed: " + e);
+    }
     String note = p.getString(PREF_NOTE, null);
     if (note != null) {
       try {
@@ -147,6 +157,10 @@ final class FamilySync {
   }
 
   // ---------------------------------------------------------------- shared note (shopping list)
+
+  static File scwFile(Context c) {
+    return new File(c.getFilesDir(), SCW_FILE);
+  }
 
   static File newsFile(Context c) {
     return new File(c.getFilesDir(), NEWS_FILE);

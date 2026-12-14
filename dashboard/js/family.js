@@ -134,26 +134,43 @@ import ICAL from 'ical.js';
     });
   }
 
-  // Houston weather from Open-Meteo (no key). D.weather is indexed by hour of day; hours already
-  // past today hold tomorrow's value at that hour, which is what the "next N hours" strip reads.
-  var WX = 'https://api.open-meteo.com/v1/forecast?latitude=29.76&longitude=-95.37' +
-    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m' +
-    '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
-    '&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max' +
-    '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=2';
+  // Weather from Open-Meteo (no key). The place comes from the kiosk ("place" extra:
+  // "lat,lon,label", e.g. a ZIP centroid) so it stays on the frame; Houston city centre otherwise.
+  // D.weather.t/c/p are indexed by hour of day; hours already past today hold tomorrow's value at
+  // that hour, which is what the "next N hours" strip reads.
+  var place = { lat: 29.76, lon: -95.37, label: 'Houston' };
+  function loadPlace() {
+    return fetchOk('/family/config.json', 'json').then(function (cfg) {
+      var a = String(cfg.place || '').split(',');
+      if (a.length >= 2 && !isNaN(+a[0]) && !isNaN(+a[1])) {
+        place = { lat: +a[0], lon: +a[1], label: (a.slice(2).join(',') || 'Houston').trim() };
+      }
+    });
+  }
+  function wxUrl() {
+    return 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat + '&longitude=' + place.lon +
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day' +
+      '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max' +
+      '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=8';
+  }
   function cond(code, day) {
     if (code <= 1) return day ? 'sun' : 'moon';
     if (code === 2) return 'partly';
     if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return 'rain';
     return 'cloud';
   }
+  var CODE_TEXT = { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Fog',
+    51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain',
+    66: 'Freezing rain', 67: 'Freezing rain', 71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 80: 'Showers',
+    81: 'Showers', 82: 'Heavy showers', 95: 'Thunderstorms', 96: 'Storms, hail', 99: 'Storms, hail' };
   function loadWeather() {
-    return fetchOk(WX, 'json').catch(function (err) {
+    return fetchOk(wxUrl(), 'json').catch(function (err) {
       // Right after boot Wi-Fi may not be up yet; try again shortly.
       setTimeout(function () { soft(loadWeather()); }, 60 * 1000);
       throw err;
     }).then(function (w) {
-      var h = new Date().getHours(), H = w.hourly, t = [], c = [], p = [];
+      var h = new Date().getHours(), H = w.hourly, t = [], c = [], p = [], Dy = w.daily;
       for (var x = 0; x < 24; x++) {
         var i = x >= h ? x : x + 24;
         t[x] = Math.round(H.temperature_2m[i]);
@@ -161,18 +178,66 @@ import ICAL from 'ical.js';
         p[x] = H.precipitation_probability[i] || 0;
       }
       t[h] = Math.round(w.current.temperature_2m);
+      var next = [];
+      for (var k = h; k < h + 24; k++) {
+        next.push({ time: new Date(H.time[k]), t: Math.round(H.temperature_2m[k]), c: cond(H.weather_code[k], H.is_day[k]), p: H.precipitation_probability[k] || 0 });
+      }
+      next[0].t = t[h]; // "Now" shows the current reading, not the hourly forecast
       D.weather = {
-        unit: 'F',
-        hi: Math.round(w.daily.temperature_2m_max[0]), lo: Math.round(w.daily.temperature_2m_min[0]),
+        unit: 'F', place: place.label,
+        hi: Math.round(Dy.temperature_2m_max[0]), lo: Math.round(Dy.temperature_2m_min[0]),
         feels: Math.round(w.current.apparent_temperature), humidity: w.current.relative_humidity_2m,
         wind: Math.round(w.current.wind_speed_10m), t: t, c: c, p: p,
-        uv: Math.round(w.daily.uv_index_max[0]), rain: w.daily.precipitation_probability_max[0] || 0,
-        sunrise: new Date(w.daily.sunrise[0]), sunset: new Date(w.daily.sunset[0]),
+        now: CODE_TEXT[w.current.weather_code] || '',
+        uv: Math.round(Dy.uv_index_max[0]), rain: Dy.precipitation_probability_max[0] || 0,
+        sunrise: new Date(Dy.sunrise[0]), sunset: new Date(Dy.sunset[0]),
         tomorrow: {
-          hi: Math.round(w.daily.temperature_2m_max[1]), lo: Math.round(w.daily.temperature_2m_min[1]),
-          rain: w.daily.precipitation_probability_max[1] || 0
-        }
+          hi: Math.round(Dy.temperature_2m_max[1]), lo: Math.round(Dy.temperature_2m_min[1]),
+          rain: Dy.precipitation_probability_max[1] || 0
+        },
+        hours: next,
+        days: Dy.time.map(function (d, n) {
+          var a = d.split('-');
+          return {
+            date: new Date(+a[0], +a[1] - 1, +a[2]), c: cond(Dy.weather_code[n], 1), text: CODE_TEXT[Dy.weather_code[n]] || '',
+            hi: Math.round(Dy.temperature_2m_max[n]), lo: Math.round(Dy.temperature_2m_min[n]),
+            rain: Dy.precipitation_probability_max[n] || 0, wind: Math.round(Dy.wind_speed_10m_max[n]), uv: Math.round(Dy.uv_index_max[n])
+          };
+        })
       };
+      if (window.App && App.emit) App.emit('data');
+    });
+  }
+
+  // Latest Space City Weather post (RSS fetched by the kiosk), cleaned down to text, lists and images.
+  var KEEP = { P: 1, H2: 1, H3: 1, H4: 1, UL: 1, OL: 1, LI: 1, STRONG: 1, B: 1, EM: 1, I: 1, BR: 1, FIGURE: 1, FIGCAPTION: 1, IMG: 1, BLOCKQUOTE: 1 };
+  function clean(node, doc) {
+    Array.prototype.slice.call(node.childNodes).forEach(function (n) {
+      if (n.nodeType === 3) return;
+      if (n.nodeType !== 1) { n.remove(); return; }
+      clean(n, doc);
+      if (!KEEP[n.tagName]) {
+        if (/^(SCRIPT|STYLE|IFRAME|FORM|NOSCRIPT|SVG|VIDEO|AUDIO)$/.test(n.tagName)) { n.remove(); return; }
+        while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n);
+        n.remove();
+        return;
+      }
+      var src = n.tagName === 'IMG' ? n.getAttribute('src') : null;
+      Array.prototype.slice.call(n.attributes).forEach(function (a) { n.removeAttribute(a.name); });
+      if (n.tagName === 'IMG') {
+        if (src && /^https:\/\//.test(src)) { n.setAttribute('src', src); n.setAttribute('loading', 'lazy'); } else n.remove();
+      }
+    });
+  }
+  function loadScw() {
+    return fetchOk('/family/scw.xml', 'text').then(function (xml) {
+      var doc = new DOMParser().parseFromString(xml, 'application/xml');
+      var it = doc.querySelector('item');
+      if (!it) return;
+      function t(tag) { var n = it.getElementsByTagName(tag)[0]; return n ? n.textContent.trim() : ''; }
+      var body = new DOMParser().parseFromString('<div>' + t('content:encoded') + '</div>', 'text/html').body.firstChild;
+      clean(body);
+      D.scw = { title: t('title'), author: t('dc:creator'), date: new Date(t('pubDate')), html: body.innerHTML };
       if (window.App && App.emit) App.emit('data');
     });
   }
@@ -201,10 +266,10 @@ import ICAL from 'ical.js';
   function soft(p) { return p.catch(function (err) { console.log('family: ' + err.message); }); }
   // On the kiosk (page served from the APK) use the real clock instead of the demo time.
   window.FAMILY_LIVE = location.host === '127.0.0.1:8765';
-  window.FAMILY_READY = Promise.all([soft(loadPhotos()), soft(loadCalendar()), soft(loadShopping()), soft(loadWeather()), soft(loadNews())]);
+  window.FAMILY_READY = Promise.all([soft(loadPhotos()), soft(loadCalendar()), soft(loadShopping()), soft(loadPlace().catch(function () {}).then(loadWeather)), soft(loadNews()), soft(loadScw())]);
   // The kiosk syncs every 30 minutes; pick up new photos and events without a reload, and
   // reload the page once a night so long-running views start fresh.
-  setInterval(function () { soft(loadPhotos()); soft(loadCalendar()); soft(loadShopping()); soft(loadWeather()); soft(loadNews()); }, 10 * 60 * 1000);
+  setInterval(function () { soft(loadPhotos()); soft(loadCalendar()); soft(loadShopping()); soft(loadWeather()); soft(loadNews()); soft(loadScw()); }, 10 * 60 * 1000);
   setInterval(function () {
     var n = new Date();
     if (n.getHours() === 3 && n.getMinutes() < 10) location.reload();

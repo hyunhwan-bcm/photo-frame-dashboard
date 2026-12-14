@@ -61,6 +61,7 @@ adb shell am start -n com.wesbos.homehq/.MainActivity \
   --es album "'https://www.icloud.com/sharedalbum/#<token>'" \
   --es calendar "'webcal://<host>/published/2/<id>'" \
   --es note "'https://www.icloud.com/notes/<id>'" \
+  --es place "'<lat>,<lon>,<label>'" \
   --es url "'http://127.0.0.1:8765/'"
 ```
 
@@ -69,6 +70,10 @@ adb shell am start -n com.wesbos.homehq/.MainActivity \
   uses (undocumented).
 - Note: must be shared as "anyone with the link"; read-only on the frame (checks are local).
 - Calendar: published (public) calendar, expanded with `ical.js`.
+- Weather: Open-Meteo for `place` (defaults to central Houston). Tapping the weather opens an
+  8-day forecast next to the latest [Space City Weather](https://spacecityweather.com/) post
+  (its RSS feed, fetched by the kiosk).
+- Hacker News: front page from `api.hackerwebapp.com/news`.
 
 The dashboard bundled with `KIOSK_SITE=dist` builds fine; on the RK3126C a 720p H.264 video
 from the album played in WebView 106 through the kiosk's intercepted `/family/` responses.
