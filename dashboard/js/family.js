@@ -179,19 +179,34 @@ import ICAL from 'ical.js';
 
   // Mock-only screens.
   document.addEventListener('DOMContentLoaded', function () {
-    ['agents', 'tasks'].forEach(function (v) {
+    ['agents', 'tasks', 'control'].forEach(function (v) {
       var a = document.querySelector('#rail [data-go="' + v + '"]');
       if (a) a.remove();
     });
   });
 
+  // New York Times home-page headlines (RSS fetched by the kiosk).
+  function loadNews() {
+    return fetchOk('/family/news.xml', 'text').then(function (xml) {
+      var doc = new DOMParser().parseFromString(xml, 'application/xml');
+      D.news = Array.prototype.slice.call(doc.querySelectorAll('item'), 0, 12).map(function (it) {
+        function t(sel) { var n = it.querySelector(sel); return n ? n.textContent.trim() : ''; }
+        // Section from the article URL (/2026/12/13/world/…); <category> holds keyword tags.
+        var m = /nytimes\.com\/\d{4}\/\d\d\/\d\d\/([a-z-]+)\//.exec(t('link'));
+        var section = m ? m[1].replace(/-/g, ' ') : '';
+        return { title: t('title'), desc: t('description'), date: new Date(t('pubDate')), section: section };
+      }).filter(function (n) { return n.title; });
+      if (window.App && App.emit) App.emit('data');
+    });
+  }
+
   function soft(p) { return p.catch(function (err) { console.log('family: ' + err.message); }); }
   // On the kiosk (page served from the APK) use the real clock instead of the demo time.
   window.FAMILY_LIVE = location.host === '127.0.0.1:8765';
-  window.FAMILY_READY = Promise.all([soft(loadPhotos()), soft(loadCalendar()), soft(loadShopping()), soft(loadWeather())]);
+  window.FAMILY_READY = Promise.all([soft(loadPhotos()), soft(loadCalendar()), soft(loadShopping()), soft(loadWeather()), soft(loadNews())]);
   // The kiosk syncs every 30 minutes; pick up new photos and events without a reload, and
   // reload the page once a night so long-running views start fresh.
-  setInterval(function () { soft(loadPhotos()); soft(loadCalendar()); soft(loadShopping()); soft(loadWeather()); }, 10 * 60 * 1000);
+  setInterval(function () { soft(loadPhotos()); soft(loadCalendar()); soft(loadShopping()); soft(loadWeather()); soft(loadNews()); }, 10 * 60 * 1000);
   setInterval(function () {
     var n = new Date();
     if (n.getHours() === 3 && n.getMinutes() < 10) location.reload();

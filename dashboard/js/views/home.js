@@ -106,8 +106,7 @@
       cell('rain', 'Humidity', W.humidity + '%') +
       cell('cloud', 'Rain today', W.rain + '%') +
       cell('partly', 'Wind', W.wind + ' mph') +
-      cell('sun', 'UV index', W.uv) +
-      cell('moon', 'Sunset', App.fmt.time(W.sunset)) +
+      (window.FAMILY_LIVE ? '' : cell('sun', 'UV index', W.uv) + cell('moon', 'Sunset', App.fmt.time(W.sunset))) +
       '</div>' +
       (t ? '<div class="h-wxd-tmrw">Tomorrow <b>' + t.hi + '° / ' + t.lo + '°</b> · rain ' + t.rain + '%</div>' : '');
   }
@@ -148,7 +147,40 @@
       '<div class="h-st-row">' + App.icon('thermo', 24) + '<b class="num">' + D.climate.current + '°</b><span>inside</span></div>';
   }
 
+  // ---- family layout (kiosk with real data): big photo, upcoming events, NYT headlines
+  function upcoming() {
+    var now = App.now(), today = App.dayStart(now), end = App.addDays(today, 30);
+    var list = D.events.filter(function (e) { return e.end > now && e.start < end; }).slice(0, 4);
+    function day(d) {
+      if (App.sameDay(d, now)) return 'Today';
+      if (App.sameDay(d, App.addDays(now, 1))) return 'Tomorrow';
+      return App.fmt.dayShort(d) + ' ' + App.fmt.monthShort(d) + ' ' + d.getDate();
+    }
+    return '<div class="label">Coming up</div>' + (list.length ? '<ul class="hf-up">' + list.map(function (e) {
+      var start = e.start < now ? now : e.start;
+      return '<li data-ev="' + e.id + '"><span class="hf-up-d">' + day(start) + '</span>' +
+        '<span class="hf-up-t">' + (e.allDay ? 'All day' : App.fmt.time(e.start)) + '</span>' +
+        '<b>' + App.esc(e.title) + '</b></li>';
+    }).join('') + '</ul>' : '<div class="h-free"><i>Nothing on the calendar for the next month.</i></div>');
+  }
+  function news() {
+    var n = (D.news || []).slice(0, 3);
+    return '<div class="label">The New York Times</div>' + (n.length ? '<ul class="hf-news">' + n.map(function (x) {
+      return '<li>' + (x.section ? '<small>' + App.esc(x.section) + '</small>' : '') + '<b class="serif">' + App.esc(x.title) + '</b></li>';
+    }).join('') + '</ul>' : '<div class="h-free"><i>Headlines load when the frame is online.</i></div>');
+  }
+  function paintFamily() {
+    var el = V.el;
+    el.querySelector('.h-clock').innerHTML = clock();
+    el.querySelector('.h-weather').innerHTML = weather();
+    el.querySelector('.hf-upcoming').innerHTML = upcoming();
+    el.querySelector('.hf-newsbox').innerHTML = news();
+    el.querySelector('.h-chores').innerHTML = chores();
+    el.querySelector('.h-shop').innerHTML = shopping();
+  }
+
   function paint() {
+    if (window.FAMILY_LIVE) return paintFamily();
     var el = V.el;
     el.querySelector('.h-clock').innerHTML = clock();
     el.querySelector('.h-weather').innerHTML = weather();
@@ -169,7 +201,17 @@
   App.register('home', {
     show: function (el) {
       V.el = el;
-      if (!el.firstChild) {
+      if (!el.firstChild && window.FAMILY_LIVE) {
+        el.innerHTML = '<div class="home home--family">' +
+          '<div class="h-clock" data-go="calendar"></div>' +
+          '<div class="h-weather"></div>' +
+          '<button class="h-photo hf-photo" data-go="photos"><div class="h-photo-stage"></div><div class="h-photo-cap"></div></button>' +
+          '<div class="hf-side">' +
+          '  <div class="hf-upcoming card" data-go="calendar"></div>' +
+          '  <div class="hf-newsbox card"></div>' +
+          '  <div class="h-duo"><div class="h-chores card"></div><button class="h-shop card" data-go="shopping"></button></div>' +
+          '</div></div>';
+      } else if (!el.firstChild) {
         el.innerHTML = '<div class="home">' +
           '<div class="h-clock" data-go="calendar"></div>' +
           '<div class="h-weather"></div>' +
@@ -180,6 +222,8 @@
           '  <button class="h-chores card" data-go="tasks"></button>' +
           '  <div class="h-duo"><button class="h-shop card" data-go="shopping"></button><button class="h-status card" data-go="control"></button></div>' +
           '</div></div>';
+      }
+      if (!V.slides) {
         el.addEventListener('click', function (e) {
           var ev = e.target.closest('[data-ev]');
           if (ev) { App.eventSheet(App.findEvent(ev.dataset.ev)); return; }
@@ -198,6 +242,11 @@
   App.on('minute', function (n) {
     if (!V.el || !V.el.firstChild) return;
     V.el.querySelector('.h-clock').innerHTML = clock();
+    if (window.FAMILY_LIVE) {
+      V.el.querySelector('.hf-upcoming').innerHTML = upcoming();
+      if (n.getMinutes() === 0) V.el.querySelector('.h-weather').innerHTML = weather();
+      return;
+    }
     V.el.querySelector('.h-hero-slot').innerHTML = hero();
     if (n.getMinutes() === 0) { V.el.querySelector('.h-weather').innerHTML = weather(); V.el.querySelector('.h-lanes').innerHTML = lanes(); }
   });

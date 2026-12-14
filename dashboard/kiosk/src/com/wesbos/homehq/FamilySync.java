@@ -46,6 +46,8 @@ final class FamilySync {
   static final String PREF_ALBUM_HOST = "album_host";
   static final String PREF_NOTE = "note";
   static final String SHOPPING_FILE = "shopping.json";
+  static final String NEWS_FILE = "news.xml";
+  static final String NEWS_URL = "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml";
   static final String FOLDER = "가족사진";
   static final String INDEX = "index.json";
   static final String CALENDAR_FILE = "calendar.ics";
@@ -113,6 +115,12 @@ final class FamilySync {
         Log.w(TAG, "calendar sync failed: " + e);
       }
     }
+    try {
+      byte[] rss = get(NEWS_URL);
+      if (new String(rss, StandardCharsets.UTF_8).contains("<rss")) writeAtomically(newsFile(c), rss);
+    } catch (Exception e) {
+      Log.w(TAG, "news sync failed: " + e);
+    }
     String note = p.getString(PREF_NOTE, null);
     if (note != null) {
       try {
@@ -137,6 +145,10 @@ final class FamilySync {
   }
 
   // ---------------------------------------------------------------- shared note (shopping list)
+
+  static File newsFile(Context c) {
+    return new File(c.getFilesDir(), NEWS_FILE);
+  }
 
   static File shoppingFile(Context c) {
     return new File(c.getFilesDir(), SHOPPING_FILE);

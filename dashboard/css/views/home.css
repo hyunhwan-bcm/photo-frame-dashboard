@@ -115,3 +115,24 @@
 .h-wxd-cell span { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
 .h-wxd-cell b { font-size: 22px; line-height: 1.1; }
 .h-wxd-tmrw { font-size: 15px; opacity: .75; margin-top: 4px; }
+
+/* ---- family layout: big photo left, calendar / news / weather + shopping right */
+.home--family .h-weather { grid-column: 5 / 13; }
+.home--family .h-wx-hours { grid-template-columns: repeat(7, 1fr); }
+.hf-photo { grid-column: 1 / 8; min-height: 0; }
+.hf-side { grid-column: 8 / 13; display: grid; grid-template-rows: auto 1fr 172px; gap: 14px; min-height: 0; }
+.hf-upcoming, .hf-newsbox { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+.hf-up li { display: grid; grid-template-columns: 92px 64px 1fr; align-items: baseline; gap: 6px; padding: 3px 0; font-size: 16px; }
+.hf-up-d { font-weight: 800; font-stretch: 75%; text-transform: uppercase; letter-spacing: .05em; font-size: 14px; }
+.hf-up-t { color: var(--mute); font-size: 14px; font-variant-numeric: tabular-nums; }
+.hf-up b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hf-news li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
+.hf-news li:first-child { border-top: 0; padding-top: 2px; }
+.hf-news small { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.hf-news b { font-size: 18px; font-weight: 400; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home--family .h-wxd { grid-template-columns: repeat(2, 1fr); gap: 4px 10px; }
+.home--family .h-wxd-cell b { font-size: 20px; }
+.home--family .h-wxd-cell span { font-size: 11px; white-space: nowrap; }
+.home--family .h-wxd { gap: 10px 8px; margin-top: 4px; }
+.home--family .h-wxd-tmrw { display: none; }
+.home--family .h-chores, .home--family .h-shop { padding: 14px 16px; }
