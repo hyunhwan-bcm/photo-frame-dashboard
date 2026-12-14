@@ -26,11 +26,6 @@
     };
   };
 
-  function shuffle(a) {
-    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
-    return a;
-  }
-
   function caption(ps, size) {
     var m = App.photoMeta(ps[0]);
     return '<div class="cap cap--' + (size || 'l') + '">' +
@@ -74,7 +69,7 @@
   App.Slideshow = function (el, opts) {
     this.el = el;
     this.o = Object.assign({ layout: 'auto', interval: 15000, captions: true }, opts || {});
-    this.queue = [];
+    this.recent = [];
     this.history = [];
     this.count = 0;
     this.timer = null;
@@ -82,19 +77,28 @@
   };
   var S = App.Slideshow.prototype;
 
-  S.refill = function () {
-    var q = [];
-    D.photos.forEach(function (p) { q.push(p); if (p.fav) q.push(p); });
-    // A fresh cycle starts with on-this-day photos from earlier years, then ones added to the
-    // album in the last three days; everything else follows in random order.
-    function rank(p) { var m = App.photoMeta(p); return m.onThisDay ? 2 : m.fresh ? 1 : 0; }
-    shuffle(q).sort(function (a, b) { return rank(b) - rank(a); });
-    this.queue = q;
-  };
+  // Every slide is a fresh weighted random draw from the whole album (no fixed cycle):
+  // on-this-day photos from earlier years weigh 4, photos added in the last three days 2,
+  // favourites 2, everything else 1. The most recent draws (up to half the album, at most 300)
+  // are skipped so nothing repeats soon.
+  function weight(p) {
+    var m = App.photoMeta(p);
+    return (m.onThisDay ? 4 : m.fresh ? 2 : 1) * (p.fav ? 2 : 1);
+  }
+  S.refill = function () { this.recent = []; };
   S.take = function (pred) {
-    if (!this.queue.length) this.refill();
-    for (var i = 0; i < this.queue.length; i++) if (!pred || pred(this.queue[i])) return this.queue.splice(i, 1)[0];
-    return null;
+    var recent = this.recent || (this.recent = []);
+    var pool = D.photos.filter(function (p) { return (!pred || pred(p)) && recent.indexOf(p) < 0; });
+    if (!pool.length) pool = D.photos.filter(function (p) { return !pred || pred(p); });
+    if (!pool.length) return null;
+    var total = 0, w = pool.map(function (p) { var x = weight(p); total += x; return x; });
+    var r = Math.random() * total, k = 0;
+    while (k < pool.length - 1 && (r -= w[k]) >= 0) k++;
+    var p = pool[k];
+    recent.push(p);
+    var keep = Math.min(300, Math.floor(D.photos.length / 2));
+    while (recent.length > keep) recent.shift();
+    return p;
   };
   S.pick = function () {
     var layout = this.o.layout, n = this.count++;
