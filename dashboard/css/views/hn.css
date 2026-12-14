@@ -1,0 +1,16 @@
+/* Hacker News: front page, styled after hackerwebapp.com */
+.hn { height: 100%; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.hn-head { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 3px solid var(--ink); }
+.hn-logo { width: 40px; height: 40px; display: grid; place-items: center; background: #FF6600; color: #fff; font-weight: 800; font-size: 24px; border-radius: 6px; }
+.hn-head h1 { font-size: 44px; line-height: 1; }
+.hn-head small { margin-left: auto; color: var(--mute); font-size: 15px; }
+.hn-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; list-style: none; margin: 0; padding: 0 4px 0 0;
+  display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(15, auto); column-gap: 28px; }
+.hn-item { display: grid; grid-template-columns: 34px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.hn-rank { color: #FF6600; font-weight: 800; font-size: 18px; text-align: right; line-height: 1.3; }
+.hn-body { min-width: 0; }
+.hn-title { font-size: 17px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hn-domain { font-weight: 400; color: var(--mute); font-size: 13.5px; }
+.hn-meta { font-size: 13px; color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hn-meta b { color: #FF6600; font-weight: 800; }
+.hn-empty { font-family: var(--serif); font-size: 28px; color: var(--mute); padding: 40px 0; }

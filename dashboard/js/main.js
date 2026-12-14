@@ -12,5 +12,6 @@ import './views/shopping.js';
 import './views/photos.js';
 import './views/control.js';
 import './views/agents.js';
+import './views/hn.js';
 import './views/ambient.js';
 import './diag.js';

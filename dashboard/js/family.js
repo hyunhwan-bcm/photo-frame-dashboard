@@ -188,7 +188,7 @@ import ICAL from 'ical.js';
   // Hacker News front page (fetched by the kiosk from api.hackerwebapp.com).
   function loadNews() {
     return fetchOk('/family/hn.json', 'json').then(function (list) {
-      D.news = (list || []).filter(function (x) { return x.title; }).slice(0, 10).map(function (x) {
+      D.news = (list || []).filter(function (x) { return x.title; }).slice(0, 30).map(function (x) {
         return {
           title: x.title, domain: x.domain || '', points: x.points || 0,
           comments: x.comments_count || 0, user: x.user || '', ago: x.time_ago || ''

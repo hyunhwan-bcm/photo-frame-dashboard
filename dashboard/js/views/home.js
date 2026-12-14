@@ -164,10 +164,10 @@
     }).join('') + '</ul>' : '<div class="h-free"><i>Nothing on the calendar for the next month.</i></div>');
   }
   function news() {
-    var n = (D.news || []).slice(0, 3);
+    var n = (D.news || []).slice(0, 5);
     return '<div class="label hf-hn-h"><i>Y</i>Hacker News</div>' + (n.length ? '<ol class="hf-hn">' + n.map(function (x, k) {
-      return '<li><span class="hf-hn-n num">' + (k + 1) + '</span><div><b>' + App.esc(x.title) + '</b>' +
-        '<small>' + x.points + ' points · ' + x.comments + ' comments' + (x.domain ? ' · ' + App.esc(x.domain) : '') + '</small></div></li>';
+      return '<li><span class="hf-hn-n num">' + (k + 1) + '</span><b>' + App.esc(x.title) + '</b>' +
+        '<small class="num">' + x.points + '</small></li>';
     }).join('') + '</ol>' : '<div class="h-free"><i>Stories load when the frame is online.</i></div>');
   }
   function paintFamily() {
@@ -209,7 +209,7 @@
           '<button class="h-photo hf-photo" data-go="photos"><div class="h-photo-stage"></div><div class="h-photo-cap"></div></button>' +
           '<div class="hf-side">' +
           '  <div class="hf-upcoming card" data-go="calendar"></div>' +
-          '  <div class="hf-newsbox card"></div>' +
+          '  <div class="hf-newsbox card" data-go="hn"></div>' +
           '  <div class="h-duo"><div class="h-chores card"></div><button class="h-shop card" data-go="shopping"></button></div>' +
           '</div></div>';
       } else if (!el.firstChild) {
