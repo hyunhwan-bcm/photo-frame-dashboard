@@ -32,7 +32,8 @@ import ICAL from 'ical.js';
           date: day,
           place: p.caption || (p.from || '').split(' ')[0],
           from: 'family',
-          tag: day
+          tag: day,
+          added: p.added ? new Date(p.added).getTime() : 0
         };
       });
       console.log('family: ' + D.photos.length + ' photos');

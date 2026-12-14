@@ -15,12 +15,14 @@
   App.photoMeta = function (p) {
     var d = parseDate(p), now = App.now();
     var years = now.getFullYear() - d.getFullYear();
-    var onThisDay = d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    var kicker = onThisDay && years === 0 ? 'Today' : onThisDay ? years + (years === 1 ? ' year' : ' years') + ' ago today' : (years > 0 ? years + (years === 1 ? ' year ago' : ' years ago') : 'This year');
+    // Only earlier years count as "on this day"; a photo taken today is just new.
+    var onThisDay = years > 0 && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var fresh = !!p.added && now - p.added < 3 * 86400000;
+    var kicker = !onThisDay && fresh ? 'Just added' : onThisDay ? years + (years === 1 ? ' year' : ' years') + ' ago today' : (years > 0 ? years + (years === 1 ? ' year ago' : ' years ago') : 'This year');
     return {
       date: App.fmt.month(d) + ' ' + d.getDate() + ', ' + d.getFullYear(),
       monthYear: App.fmt.month(d) + ' ' + d.getFullYear(),
-      kicker: kicker, onThisDay: onThisDay, place: p.place, from: App.person(p.from)
+      kicker: kicker, onThisDay: onThisDay, fresh: fresh, place: p.place, from: App.person(p.from)
     };
   };
 
@@ -83,8 +85,10 @@
   S.refill = function () {
     var q = [];
     D.photos.forEach(function (p) { q.push(p); if (p.fav) q.push(p); });
-    // On-this-day photos always come first in a fresh cycle
-    shuffle(q).sort(function (a, b) { return (App.photoMeta(b).onThisDay ? 1 : 0) - (App.photoMeta(a).onThisDay ? 1 : 0); });
+    // A fresh cycle starts with on-this-day photos from earlier years, then ones added to the
+    // album in the last three days; everything else follows in random order.
+    function rank(p) { var m = App.photoMeta(p); return m.onThisDay ? 2 : m.fresh ? 1 : 0; }
+    shuffle(q).sort(function (a, b) { return rank(b) - rank(a); });
     this.queue = q;
   };
   S.take = function (pred) {

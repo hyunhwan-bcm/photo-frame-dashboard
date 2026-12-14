@@ -413,6 +413,7 @@ final class FamilySync {
       out.put(new JSONObject()
           .put("file", file)
           .put("date", ph.optString("dateCreated", ph.optString("batchDateCreated", "")))
+          .put("added", ph.optString("batchDateCreated", ""))
           .put("from", ph.optString("contributorFullName", ""))
           .put("caption", ph.optString("caption", ""))
           .put("w", o.outWidth)
