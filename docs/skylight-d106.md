@@ -68,6 +68,14 @@ adb shell am start -n com.wesbos.homehq/.MainActivity \
 - Album: needs "Public Website" on; synced every 30 min to `/sdcard/Pictures/가족사진/`, photos
   scaled to 1600 px, videos as the 360p derivative (720p if there is none). Uses the endpoints icloud.com's album page
   uses (undocumented).
+- Immich (replaces the album when set): `--es immich_url "'https://<immich-host>'" --es immich_key "'<key>'"`.
+  Use a key limited to `asset.read`, `asset.view` and `asset.download`. FamilySync keeps only
+  the timeline's asset list (`files/immich.json`); the page loads previews
+  (`/api/assets/<id>/thumbnail?size=preview`) and videos (`/video/playback`, the server's H.264
+  transcode) straight from the server with `apiKey=`, so no photos are stored on the frame.
+  Clear with `--es immich_url "''"`.
+- Settings (rail): idle timeouts, night clock hours, slide speed, and a sync status card with
+  "sync now" (`/family/status.json`, `/family/sync`).
 - Note: must be shared as "anyone with the link"; read-only on the frame (checks are local).
 - Calendar: published (public) calendar, expanded with `ical.js`.
 - Weather: Open-Meteo for `place` (defaults to central Houston). Tapping the weather opens an

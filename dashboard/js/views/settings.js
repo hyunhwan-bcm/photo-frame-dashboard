@@ -28,9 +28,38 @@
       opts: [0, 8, 15, 30, 60, 120], label: function (v) { return v ? secs(v) : '기본'; } }
   ];
 
+  // ---- sync status, from the kiosk's /family/status.json
+  var SOURCES = [['photos', '사진'], ['calendar', '캘린더'], ['shopping', '쇼핑 리스트'], ['news', 'Hacker News'], ['weather', '날씨 기사']];
+  var status = null, poll = null;
+  function ago(ms) {
+    var s = Math.max(0, Math.round(ms / 1000));
+    return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : Math.floor(s / 3600) + '시간 전';
+  }
+  function syncHTML() {
+    if (!window.FAMILY_LIVE) return '';
+    if (!status) return '<div class="set-sync"><div class="set-sync-head"><b>동기화</b><small>불러오는 중…</small></div></div>';
+    var now = status.now, src = status.sources || {};
+    var head = status.running ? '지금 동기화하는 중…' :
+      (status.lastRun ? '마지막 ' + ago(now - status.lastRun) : '') +
+      (status.nextRun > now ? ' · 다음 ' + Math.max(1, Math.round((status.nextRun - now) / 60000)) + '분 후' : '');
+    return '<div class="set-sync"><div class="set-sync-head"><b>동기화</b><small>' + head + '</small>' +
+      '<button data-sync' + (status.running ? ' disabled' : '') + '>지금 동기화</button></div>' +
+      SOURCES.filter(function (s) { return src[s[0]]; }).map(function (s) {
+        var o = src[s[0]], bad = o.error && (!o.ok || o.errorAt > o.ok);
+        return '<div class="set-src' + (bad ? ' is-bad' : '') + '"><i></i><b>' + s[1] + '</b>' +
+          '<span>' + (bad ? '실패 ' + ago(now - o.errorAt) + ' · ' + App.esc(o.error) + (o.ok ? ' (마지막 성공 ' + ago(now - o.ok) + ')' : '')
+            : ago(now - o.ok) + ' · ' + App.esc(o.detail || '')) + '</span></div>';
+      }).join('') + '</div>';
+  }
+  function refresh(el, path) {
+    return fetch(path || '/family/status.json', { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (j) { status = j; var box = el.querySelector('.set-sync'); if (box) box.outerHTML = syncHTML(); })
+      .catch(function () {});
+  }
+
   function render(el) {
     el.innerHTML = '<div class="set"><header class="set-head"><h1 class="serif">Settings</h1>' +
-      '<small>이 액자에만 저장돼요</small></header><div class="set-list">' +
+      '<small>이 액자에만 저장돼요</small></header><div class="set-list">' + syncHTML() +
       ROWS.map(function (r) {
         return '<div class="set-row"><div class="set-txt"><b>' + r.title + '</b><small>' + r.sub + '</small></div>' +
           '<div class="set-opts">' + r.opts.map(function (v) {
@@ -42,9 +71,15 @@
   App.register('settings', {
     show: function (el) {
       render(el);
+      if (window.FAMILY_LIVE) {
+        refresh(el);
+        clearInterval(poll);
+        poll = setInterval(function () { refresh(el); }, 3000);
+      }
       if (el._wired) return;
       el._wired = true;
       el.addEventListener('click', function (e) {
+        if (e.target.closest('button[data-sync]')) { refresh(el, '/family/sync'); return; }
         var b = e.target.closest('button[data-k]');
         if (!b) return;
         var k = b.dataset.k, raw = b.dataset.v;
@@ -54,6 +89,7 @@
         // Running slideshows picked their speed when they started.
         if (k === 'slide') setTimeout(function () { location.reload(); }, 300);
       });
-    }
+    },
+    hide: function () { clearInterval(poll); poll = null; }
   });
 })();

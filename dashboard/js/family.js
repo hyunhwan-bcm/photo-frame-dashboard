@@ -19,15 +19,34 @@ import ICAL from 'ical.js';
     });
   }
 
+  // config.json: weather place and, when photos come from Immich, its URL and read-only key.
+  var config = null;
+  function loadConfig() {
+    if (!config) config = fetchOk('/family/config.json', 'json').catch(function (e) { config = null; throw e; });
+    return config;
+  }
+
+  // Immich entries carry an id: images and videos load straight from the server. iCloud entries
+  // carry a file name under /family/photo/.
+  function photoUrls(p, cfg) {
+    if (!p.id) return { src: '/family/photo/' + p.file, video: p.video ? '/family/photo/' + p.video : undefined };
+    var base = cfg.immich + '/api/assets/' + p.id, key = 'apiKey=' + encodeURIComponent(cfg.immichKey);
+    return { src: base + '/thumbnail?size=preview&' + key, video: p.video ? base + '/video/playback?' + key : undefined };
+  }
+
   function loadPhotos() {
-    return fetchOk('/family/photos.json', 'json').then(function (list) {
+    return Promise.all([fetchOk('/family/photos.json', 'json'), loadConfig()]).then(function (r) {
+      var list = r[0], cfg = r[1];
       if (!list || !list.length) return;
       D.photos = list.map(function (p) {
         var d = p.date ? new Date(p.date) : new Date();
-        var day = localDay(d);
+        // Immich's localDateTime is the wall-clock time where the photo was taken, marked Z.
+        var day = p.id && p.date ? p.date.slice(0, 10) : localDay(d);
+        var u = photoUrls(p, cfg);
         return {
-          src: '/family/photo/' + p.file,
-          video: p.video ? '/family/photo/' + p.video : undefined,
+          src: u.src,
+          video: u.video,
+          fav: !!p.fav,
           o: p.h > p.w ? 'p' : 'l',
           date: day,
           place: p.caption || (p.from || '').split(' ')[0],
@@ -141,7 +160,7 @@ import ICAL from 'ical.js';
   // that hour, which is what the "next N hours" strip reads.
   var place = { lat: 29.76, lon: -95.37, label: 'Houston' };
   function loadPlace() {
-    return fetchOk('/family/config.json', 'json').then(function (cfg) {
+    return loadConfig().then(function (cfg) {
       var a = String(cfg.place || '').split(',');
       if (a.length >= 2 && !isNaN(+a[0]) && !isNaN(+a[1])) {
         place = { lat: +a[0], lon: +a[1], label: (a.slice(2).join(',') || 'Houston').trim() };

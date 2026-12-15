@@ -51,6 +51,12 @@ final class FamilySync {
   static final String SCW_URL = "https://spacecityweather.com/feed/";
   /** "lat,lon,label" for the weather, e.g. a ZIP centroid; kept on the frame, not in the repo. */
   static final String PREF_PLACE = "place";
+  // Immich server (https://host, no /api) and an API key with asset.read + asset.view. When set,
+  // photos come from Immich: only the asset list is kept here; the page loads every image and
+  // video straight from the server, so nothing is stored on the frame.
+  static final String PREF_IMMICH_URL = "immich_url";
+  static final String PREF_IMMICH_KEY = "immich_key";
+  static final String IMMICH_FILE = "immich.json";
   static final String PREF_VIDEO_360 = "video_360";
   // Hacker News front page via the node-hnapi service behind hackerwebapp.com.
   static final String NEWS_URL = "https://api.hackerwebapp.com/news";
@@ -64,6 +70,7 @@ final class FamilySync {
 
   private static Thread worker;
   private static final Object kick = new Object();
+  private static boolean kicked;
 
   private FamilySync() {}
 
@@ -71,7 +78,8 @@ final class FamilySync {
   static synchronized void start(final Context ctx) {
     final Context app = ctx.getApplicationContext();
     if (worker != null && worker.isAlive()) {
-      synchronized (kick) { kick.notifyAll(); }
+      // A kick during a run (say, new settings arriving) still gets its own run afterwards.
+      synchronized (kick) { kicked = true; kick.notifyAll(); }
       return;
     }
     worker = new Thread(new Runnable() {
@@ -79,13 +87,17 @@ final class FamilySync {
       public void run() {
         while (true) {
           long wait = INTERVAL_MS;
+          nextRun = 0;
+          synchronized (kick) { kicked = false; }
           try {
             syncOnce(app);
           } catch (Throwable t) {
             Log.w(TAG, "sync failed, retrying in a minute: " + t);
             wait = RETRY_MS; // usually Wi-Fi not up yet right after boot
           }
+          nextRun = System.currentTimeMillis() + wait;
           synchronized (kick) {
+            if (kicked) { kicked = false; continue; }
             try { kick.wait(wait); } catch (InterruptedException e) { return; }
           }
         }
@@ -111,39 +123,161 @@ final class FamilySync {
     return new File(c.getFilesDir(), CALENDAR_FILE);
   }
 
-  static void syncOnce(Context c) throws Exception {
-    SharedPreferences p = prefs(c);
-    String cal = p.getString(PREF_CALENDAR, null);
-    if (cal != null) {
-      try {
-        syncCalendar(c, cal);
-      } catch (Exception e) {
-        Log.w(TAG, "calendar sync failed: " + e);
-      }
-    }
+  // ---------------------------------------------------------------- status (Settings screen)
+
+  /** What the last run of each source did; served as /family/status.json. */
+  private static final JSONObject STATUS = new JSONObject();
+  private static long lastRun, nextRun;
+  private static boolean running;
+  /** Set by a source while it runs: a short summary for the status screen. */
+  private static String detail;
+
+  interface Job { void run() throws Exception; }
+
+  /** Runs one source, recording success or the error. Returns false if it failed. */
+  static boolean step(String name, Job job) {
+    detail = "";
+    long now = System.currentTimeMillis();
     try {
-      byte[] news = get(NEWS_URL);
-      new JSONArray(new String(news, StandardCharsets.UTF_8)); // only keep a valid list
-      writeAtomically(newsFile(c), news);
-    } catch (Exception e) {
-      Log.w(TAG, "news sync failed: " + e);
-    }
-    try {
-      byte[] scw = get(SCW_URL);
-      if (new String(scw, StandardCharsets.UTF_8).contains("<rss")) writeAtomically(scwFile(c), scw);
-    } catch (Exception e) {
-      Log.w(TAG, "space city weather sync failed: " + e);
-    }
-    String note = p.getString(PREF_NOTE, null);
-    if (note != null) {
-      try {
-        syncNote(c, note);
-      } catch (Exception e) {
-        Log.w(TAG, "note sync failed: " + e);
+      job.run();
+      synchronized (STATUS) {
+        JSONObject o = STATUS.optJSONObject(name);
+        if (o == null) o = new JSONObject();
+        o.put("ok", now).put("detail", detail).remove("error");
+        STATUS.put(name, o);
       }
+      return true;
+    } catch (Throwable t) {
+      Log.w(TAG, name + " sync failed: " + t);
+      try {
+        synchronized (STATUS) {
+          JSONObject o = STATUS.optJSONObject(name);
+          if (o == null) o = new JSONObject();
+          String msg = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+          o.put("error", msg).put("errorAt", now);
+          STATUS.put(name, o);
+        }
+      } catch (Exception ignored) {
+      }
+      return false;
     }
-    String album = p.getString(PREF_ALBUM, null);
-    if (album != null) syncAlbum(c, album);
+  }
+
+  static String statusJson() {
+    try {
+      synchronized (STATUS) {
+        return new JSONObject().put("sources", new JSONObject(STATUS.toString()))
+            .put("lastRun", lastRun).put("nextRun", nextRun).put("running", running)
+            .put("now", System.currentTimeMillis()).toString();
+      }
+    } catch (Exception e) {
+      return "{}";
+    }
+  }
+
+  /** One pass over every source. Throws if photos failed, so the loop retries in a minute. */
+  static void syncOnce(final Context c) throws Exception {
+    final SharedPreferences p = prefs(c);
+    running = true;
+    try {
+      final String cal = p.getString(PREF_CALENDAR, null);
+      if (cal != null) step("calendar", new Job() { public void run() throws Exception { syncCalendar(c, cal); } });
+      final String note = p.getString(PREF_NOTE, null);
+      if (note != null) step("shopping", new Job() { public void run() throws Exception { syncNote(c, note); } });
+      step("news", new Job() {
+        public void run() throws Exception {
+          byte[] news = get(NEWS_URL);
+          JSONArray list = new JSONArray(new String(news, StandardCharsets.UTF_8)); // only keep a valid list
+          writeAtomically(newsFile(c), news);
+          detail = "기사 " + list.length() + "개";
+        }
+      });
+      step("weather", new Job() {
+        public void run() throws Exception {
+          byte[] scw = get(SCW_URL);
+          if (!new String(scw, StandardCharsets.UTF_8).contains("<rss")) throw new IOException("not an RSS feed");
+          writeAtomically(scwFile(c), scw);
+          detail = "Space City Weather 최신 글";
+        }
+      });
+      final String immich = p.getString(PREF_IMMICH_URL, null), key = p.getString(PREF_IMMICH_KEY, null);
+      final String album = p.getString(PREF_ALBUM, null);
+      boolean ok = true;
+      if (immich != null && key != null) {
+        ok = step("photos", new Job() { public void run() throws Exception { syncImmich(c, immich, key); } });
+      } else if (album != null) {
+        ok = step("photos", new Job() { public void run() throws Exception { syncAlbum(c, album); } });
+      }
+      if (!ok) throw new IOException("photo sync failed");
+    } finally {
+      running = false;
+      lastRun = System.currentTimeMillis();
+    }
+  }
+
+  // ---------------------------------------------------------------- immich
+
+  static File immichFile(Context c) {
+    return new File(c.getFilesDir(), IMMICH_FILE);
+  }
+
+  /** Writes the timeline's photos and videos (ids and metadata only) to immich.json. */
+  static void syncImmich(Context c, String base, String key) throws Exception {
+    JSONArray out = new JSONArray();
+    int page = 1;
+    while (page > 0) {
+      JSONObject body = new JSONObject().put("page", page).put("size", 1000)
+          .put("withExif", true).put("visibility", "timeline");
+      Response r = request(base + "/api/search/metadata", body.toString(), key);
+      if (r.code != 200) throw new IOException("immich search HTTP " + r.code);
+      JSONObject assets = new JSONObject(r.text()).getJSONObject("assets");
+      JSONArray items = assets.getJSONArray("items");
+      for (int i = 0; i < items.length(); i++) {
+        JSONObject a = items.getJSONObject(i);
+        if (a.optBoolean("isTrashed") || a.optBoolean("isOffline")) continue;
+        JSONObject exif = a.optJSONObject("exifInfo");
+        int w = exif == null ? 0 : exif.optInt("exifImageWidth"), h = exif == null ? 0 : exif.optInt("exifImageHeight");
+        String orient = exif == null ? "" : exif.optString("orientation", "");
+        // EXIF orientations 5-8 are rotated a quarter turn; the server's previews are upright.
+        if (orient.matches("[5-8]")) { int t = w; w = h; h = t; }
+        out.put(new JSONObject()
+            .put("id", a.getString("id"))
+            .put("date", a.optString("localDateTime", a.optString("fileCreatedAt", "")))
+            .put("added", a.optString("createdAt", ""))
+            .put("w", w).put("h", h)
+            .put("video", "VIDEO".equals(a.optString("type")))
+            .put("fav", a.optBoolean("isFavorite"))
+            .put("caption", exif == null || exif.isNull("city") ? "" : exif.optString("city", "")));
+      }
+      String next = assets.optString("nextPage", "");
+      page = next.isEmpty() || "null".equals(next) ? 0 : Integer.parseInt(next);
+    }
+    writeAtomically(immichFile(c), out.toString().getBytes(StandardCharsets.UTF_8));
+    detail = "Immich 사진·동영상 " + out.length() + "개";
+    Log.i(TAG, "immich: " + out.length() + " assets");
+  }
+
+  static Response request(String url, String json, String apiKey) throws IOException {
+    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    c.setConnectTimeout(20000);
+    c.setReadTimeout(60000);
+    c.setRequestMethod("POST");
+    c.setDoOutput(true);
+    c.setRequestProperty("Content-Type", "application/json");
+    c.setRequestProperty("Accept", "application/json");
+    c.setRequestProperty("x-api-key", apiKey);
+    try {
+      OutputStream o = c.getOutputStream();
+      o.write(json.getBytes(StandardCharsets.UTF_8));
+      o.close();
+      Response r = new Response();
+      r.code = c.getResponseCode();
+      InputStream in = r.code >= 400 ? c.getErrorStream() : c.getInputStream();
+      r.body = in == null ? new byte[0] : readAll(in);
+      return r;
+    } finally {
+      c.disconnect();
+    }
   }
 
   // ---------------------------------------------------------------- calendar
@@ -154,6 +288,7 @@ final class FamilySync {
     String text = new String(body, StandardCharsets.UTF_8);
     if (!text.contains("BEGIN:VCALENDAR")) throw new IOException("not an iCalendar file");
     writeAtomically(calendarFile(c), body);
+    detail = "일정 " + (text.split("BEGIN:VEVENT", -1).length - 1) + "개";
     Log.i(TAG, "calendar: " + body.length + " bytes");
   }
 
@@ -222,6 +357,7 @@ final class FamilySync {
       }
     }
     writeAtomically(shoppingFile(c), out.toString().getBytes(StandardCharsets.UTF_8));
+    detail = "항목 " + out.length() + "개";
     Log.i(TAG, "note: " + out.length() + " items");
   }
 
@@ -332,6 +468,7 @@ final class FamilySync {
         missing.add(ph);
       }
     }
+    detail = "iCloud 앨범 " + wanted.size() + "개, 받는 중 " + missing.size() + "개";
     Log.i(TAG, "album: " + wanted.size() + " photos, " + missing.size() + " to download into " + dir);
     for (int i = 0; i < missing.size(); i += BATCH) {
       List<JSONObject> batch = missing.subList(i, Math.min(missing.size(), i + BATCH));

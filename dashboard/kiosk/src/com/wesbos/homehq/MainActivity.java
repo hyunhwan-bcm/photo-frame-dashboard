@@ -467,11 +467,12 @@ public class MainActivity extends Activity {
    */
   private void applyFamilyFlags(Intent intent) {
     android.content.SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
-    for (String key : new String[] {FamilySync.PREF_ALBUM, FamilySync.PREF_CALENDAR, FamilySync.PREF_NOTE, FamilySync.PREF_PLACE}) {
+    for (String key : new String[] {FamilySync.PREF_ALBUM, FamilySync.PREF_CALENDAR, FamilySync.PREF_NOTE, FamilySync.PREF_PLACE,
+        FamilySync.PREF_IMMICH_URL, FamilySync.PREF_IMMICH_KEY}) {
       String v = intent.getStringExtra(key);
       if (v == null) continue;
       if (v.isEmpty()) e.remove(key); else e.putString(key, v);
-      Log.i(TAG, "Saved family " + key);
+      Log.i(TAG, "Saved family " + key); // never the value: some are keys
     }
     e.apply();
     FamilySync.start(this);
@@ -481,12 +482,25 @@ public class MainActivity extends Activity {
   private WebResourceResponse familyFile(String path, Map<String, String> headers) {
     java.io.File f = null;
     String mime = "application/json";
+    android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+    boolean immich = prefs.getString(FamilySync.PREF_IMMICH_URL, null) != null;
+    if (path.equals("/family/status.json") || path.equals("/family/sync")) {
+      // /family/sync wakes the sync loop for an immediate run, then reports like status.json.
+      if (path.equals("/family/sync")) FamilySync.start(this);
+      return new WebResourceResponse(mime, "utf-8", 200, "OK", headers,
+          new java.io.ByteArrayInputStream(FamilySync.statusJson().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
     if (path.equals("/family/photos.json")) {
-      f = new java.io.File(FamilySync.photoDir(this), FamilySync.INDEX);
+      f = immich ? FamilySync.immichFile(this) : new java.io.File(FamilySync.photoDir(this), FamilySync.INDEX);
     } else if (path.equals("/family/config.json")) {
-      String place = getSharedPreferences(PREFS, MODE_PRIVATE).getString(FamilySync.PREF_PLACE, "");
+      String place = prefs.getString(FamilySync.PREF_PLACE, "");
       try {
-        String json = new org.json.JSONObject().put("place", place).toString();
+        // The page builds Immich image and video URLs itself (a read-only key, served only to
+        // this local page), so photos stream from the server instead of being stored here.
+        org.json.JSONObject cfg = new org.json.JSONObject().put("place", place);
+        if (immich) cfg.put("immich", prefs.getString(FamilySync.PREF_IMMICH_URL, ""))
+            .put("immichKey", prefs.getString(FamilySync.PREF_IMMICH_KEY, ""));
+        String json = cfg.toString();
         return new WebResourceResponse(mime, "utf-8", 200, "OK", headers,
             new java.io.ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
       } catch (org.json.JSONException e) {
