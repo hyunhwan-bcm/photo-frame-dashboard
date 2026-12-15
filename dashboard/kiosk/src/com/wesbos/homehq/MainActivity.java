@@ -484,6 +484,12 @@ public class MainActivity extends Activity {
     String mime = "application/json";
     android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
     boolean immich = prefs.getString(FamilySync.PREF_IMMICH_URL, null) != null;
+    if (path.startsWith("/family/focus/") && path.matches("/family/focus/[A-Za-z0-9-]+")) {
+      String json = FamilySync.focus(this, path.substring("/family/focus/".length()));
+      headers.put("Cache-Control", "max-age=86400");
+      return new WebResourceResponse(mime, "utf-8", 200, "OK", headers,
+          new java.io.ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
     if (path.equals("/family/status.json") || path.equals("/family/sync")) {
       // /family/sync wakes the sync loop for an immediate run, then reports like status.json.
       if (path.equals("/family/sync")) FamilySync.start(this);

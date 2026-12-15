@@ -44,6 +44,8 @@ import ICAL from 'ical.js';
         var day = p.id && p.date ? p.date.slice(0, 10) : localDay(d);
         var u = photoUrls(p, cfg);
         return {
+          id: p.id,
+          ar: p.w && p.h ? p.w / p.h : undefined,
           src: u.src,
           video: u.video,
           fav: !!p.fav,

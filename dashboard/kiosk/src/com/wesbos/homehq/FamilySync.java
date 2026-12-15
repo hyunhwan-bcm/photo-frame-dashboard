@@ -257,6 +257,50 @@ final class FamilySync {
     Log.i(TAG, "immich: " + out.length() + " assets");
   }
 
+  private static final java.util.Map<String, String> FOCUS = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /**
+   * The middle of the faces Immich found in a photo, as fractions of its width and height:
+   * {"x":0.5,"y":0.3}, or {} when there are none (or no Immich). Needs the key's face.read.
+   */
+  static String focus(Context c, String id) {
+    String hit = FOCUS.get(id);
+    if (hit != null) return hit;
+    SharedPreferences p = prefs(c);
+    String base = p.getString(PREF_IMMICH_URL, null), key = p.getString(PREF_IMMICH_KEY, null);
+    if (base == null || key == null) return "{}";
+    String out = "{}";
+    try {
+      HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/faces?id=" + id).openConnection();
+      h.setConnectTimeout(8000);
+      h.setReadTimeout(8000);
+      h.setRequestProperty("x-api-key", key);
+      try {
+        if (h.getResponseCode() != 200) return "{}"; // not cached: may work next time
+        JSONArray faces = new JSONArray(new String(readAll(h.getInputStream()), StandardCharsets.UTF_8));
+        double x1 = 1, y1 = 1, x2 = 0, y2 = 0;
+        for (int i = 0; i < faces.length(); i++) {
+          JSONObject f = faces.getJSONObject(i);
+          double w = f.optDouble("imageWidth", 0), hh = f.optDouble("imageHeight", 0);
+          if (w <= 0 || hh <= 0) continue;
+          x1 = Math.min(x1, f.optDouble("boundingBoxX1") / w);
+          y1 = Math.min(y1, f.optDouble("boundingBoxY1") / hh);
+          x2 = Math.max(x2, f.optDouble("boundingBoxX2") / w);
+          y2 = Math.max(y2, f.optDouble("boundingBoxY2") / hh);
+        }
+        if (x2 > x1 && y2 > y1) {
+          out = new JSONObject().put("x", (x1 + x2) / 2).put("y", (y1 + y2) / 2).toString();
+        }
+      } finally {
+        h.disconnect();
+      }
+    } catch (Exception e) {
+      return "{}";
+    }
+    FOCUS.put(id, out);
+    return out;
+  }
+
   static Response request(String url, String json, String apiKey) throws IOException {
     HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
     c.setConnectTimeout(20000);

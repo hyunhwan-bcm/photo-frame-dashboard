@@ -33,22 +33,57 @@
       '<div class="cap-date serif">' + (ps.length > 1 ? m.monthYear : m.date) + '</div>' +
       '</div>';
   }
+  // Tall photos in a wide frame are zoomed in part of the way (ZOOM 1.8: up to 45% of the height
+  // is cropped at most), framed around the faces Immich found, over a blurred copy instead of black bars.
+  var ZOOM = 1.8;
+  function bg(p) { return '<div class="fillbg"><img src="' + src(p) + '" alt=""></div>'; }
+  function zoomed(p) {
+    var ar = (p.ar || 0.75) * ZOOM;
+    return '<div class="zoombox" style="aspect-ratio:' + ar.toFixed(3) + '"><img class="fitimg"' + focusAttr(p) + ' src="' + src(p, true) + '" alt=""></div>';
+  }
+  function focusAttr(p) { return p.id ? ' data-focus="' + p.id + '"' : ''; }
+
+  // Face centres from the kiosk (/family/focus/<id>, which asks Immich), cached per photo.
+  var focusCache = {};
+  function focusOf(id) {
+    if (!focusCache[id]) {
+      focusCache[id] = fetch('/family/focus/' + id).then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; });
+    }
+    return focusCache[id];
+  }
+  // Point object-position so the faces sit a little above the middle of what is visible.
+  function placeFocus(img, f) {
+    var nw = img.naturalWidth, nh = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
+    if (!nw || !bw || f.x == null) return;
+    var k = Math.max(bw / nw, bh / nh), dw = nw * k, dh = nh * k;
+    function pos(c, d, b, aim) { return d - b < 1 ? 50 : Math.max(0, Math.min(100, (c * d - b * aim) / (d - b) * 100)); }
+    img.style.objectPosition = pos(f.x, dw, bw, 0.5).toFixed(1) + '% ' + pos(f.y, dh, bh, 0.42).toFixed(1) + '%';
+  }
+  function applyFocus(node) {
+    Array.prototype.forEach.call(node.querySelectorAll('img[data-focus]'), function (img) {
+      focusOf(img.dataset.focus).then(function (f) {
+        if (img.complete) placeFocus(img, f); else img.addEventListener('load', function () { placeFocus(img, f); });
+      });
+    });
+  }
+
   function kb(p, still) {
     var dx = (Math.random() > 0.5 ? 1 : -1) * (1 + Math.random() * 2.5) + '%';
     var dy = (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 1.5) + '%';
-    return '<div class="kb' + (still ? ' kb--still' : '') + '" style="--dx:' + dx + ';--dy:' + dy + '"><img src="' + src(p, true) + '" alt=""></div>';
+    return '<div class="kb' + (still ? ' kb--still' : '') + '" style="--dx:' + dx + ';--dy:' + dy + '"><img' + focusAttr(p) + ' src="' + src(p, true) + '" alt=""></div>';
   }
 
   var BUILD = {
     cover: function (ps, o) {
       var p = ps[0];
       if (p.video) {
-        return '<div class="slide slide--fit"><img class="blurfill" src="' + src(p) + '" alt="">' +
+        return '<div class="slide slide--fit">' + bg(p) +
           '<video class="fitimg" src="' + p.video + '" poster="' + src(p, true) + '" autoplay muted loop playsinline></video>' +
           (o.captions ? caption(ps) : '') + '</div>';
       }
       if (p.o === 'p') {
-        return '<div class="slide slide--fit"><img class="blurfill" src="' + src(p) + '" alt=""><img class="fitimg" src="' + src(p, true) + '" alt="">' + (o.captions ? caption(ps) : '') + '</div>';
+        return '<div class="slide slide--fit">' + bg(p) + zoomed(p) + (o.captions ? caption(ps) : '') + '</div>';
       }
       return '<div class="slide slide--cover">' + kb(p) + (o.captions ? caption(ps) : '') + '</div>';
     },
@@ -144,7 +179,8 @@
     });
     var old = Array.prototype.slice.call(this.el.children);
     this.el.appendChild(node);
-    var first = node.querySelector('img:not(.blurfill)');
+    applyFocus(node);
+    var first = node.querySelector('.zoombox img, .kb img, video, .polaroid img') || node.querySelector('img');
     var shown = false;
     function show() {
       if (shown) return; shown = true;

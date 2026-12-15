@@ -69,7 +69,7 @@ adb shell am start -n com.wesbos.homehq/.MainActivity \
   scaled to 1600 px, videos as the 360p derivative (720p if there is none). Uses the endpoints icloud.com's album page
   uses (undocumented).
 - Immich (replaces the album when set): `--es immich_url "'https://<immich-host>'" --es immich_key "'<key>'"`.
-  Use a key limited to `asset.read`, `asset.view` and `asset.download`. FamilySync keeps only
+  Use a key limited to `asset.read`, `asset.view`, `asset.download` and `face.read` (faces frame tall photos). FamilySync keeps only
   the timeline's asset list (`files/immich.json`); the page loads previews
   (`/api/assets/<id>/thumbnail?size=preview`) and videos (`/video/playback`, the server's H.264
   transcode) straight from the server with `apiKey=`, so no photos are stored on the frame.
