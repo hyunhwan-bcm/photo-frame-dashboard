@@ -306,6 +306,11 @@
     if (App.mode === 'ambient' && App.isNight()) { App.setMode('night'); return; }
     if (App.mode === 'night' && !App.isNight()) { App.setMode('ambient'); return; }
     if (App.mode !== 'day' || blocked) return;
+    // The Photos screen is for watching: leave it alone until the night clock is due.
+    if (window.FAMILY_LIVE && App.current === 'photos') {
+      if (idleSec >= App.idle.ambient && App.isNight()) { App.closeSheet(); App.go('home'); App.setMode('night'); }
+      return;
+    }
     if (idleSec === App.idle.home && App.current !== 'home') { App.closeSheet(); App.go('home'); }
     if (idleSec >= App.idle.ambient) {
       App.closeSheet();
