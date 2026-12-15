@@ -1,0 +1,14 @@
+/* Settings: one row per option, choices as pill buttons */
+.set { height: 100%; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.set-head { display: flex; align-items: baseline; gap: 14px; padding-bottom: 10px; border-bottom: 3px solid var(--ink); }
+.set-head h1 { font-size: 44px; line-height: 1; }
+.set-head small { margin-left: auto; color: var(--mute); font-size: 15px; }
+.set-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.set-row { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.set-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.set-txt b { font-size: 21px; }
+.set-txt small { font-size: 14px; color: var(--mute); line-height: 1.3; }
+.set-opts { display: flex; gap: 6px; flex-shrink: 0; }
+.set-opts button { min-width: 72px; height: 52px; padding: 0 12px; border-radius: 26px; border: 2px solid var(--line);
+  background: var(--card); color: var(--ink); font: 600 16px var(--sans); }
+.set-opts button.is-on { background: var(--ink); border-color: var(--ink); color: var(--paper); }

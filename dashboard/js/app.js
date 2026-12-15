@@ -24,10 +24,11 @@
   App.dayStart = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   App.addDays = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
   App.sameDay = function (a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); };
-  // Night clock until 6 AM, from 10 PM in the demo and from midnight on the family kiosk.
+  // Night clock hours come from App.idle (nightFrom < 0 turns it off); the Settings view edits them.
   App.isNight = function () {
-    var h = App.now().getHours(), from = window.FAMILY_LIVE ? 0 : 22;
-    return (from > 6 && h >= from) || h < 6;
+    var h = App.now().getHours(), from = App.idle.nightFrom, to = App.idle.nightTo;
+    if (from < 0 || from === to) return false;
+    return from < to ? h >= from && h < to : h >= from || h < to;
   };
 
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -295,7 +296,9 @@
   };
 
   // ------------------------------------------------------------ idle
-  App.idle = { home: 60, ambient: 120 };
+  // Seconds without a touch before going back to Today (home) and to the photo frame (ambient);
+  // 0 turns either off. photosStay keeps the Photos screen up. The Settings view edits these.
+  App.idle = { home: 60, ambient: 120, photosStay: false, nightFrom: 22, nightTo: 6, slide: 0 };
   var idleSec = 0;
   function onIdleTick() {
     idleSec++;
@@ -306,13 +309,14 @@
     if (App.mode === 'ambient' && App.isNight()) { App.setMode('night'); return; }
     if (App.mode === 'night' && !App.isNight()) { App.setMode('ambient'); return; }
     if (App.mode !== 'day' || blocked) return;
+    var s = App.idle;
     // The Photos screen is for watching: leave it alone until the night clock is due.
-    if (window.FAMILY_LIVE && App.current === 'photos') {
-      if (idleSec >= App.idle.ambient && App.isNight()) { App.closeSheet(); App.go('home'); App.setMode('night'); }
+    if (s.photosStay && App.current === 'photos') {
+      if (s.ambient && idleSec >= s.ambient && App.isNight()) { App.closeSheet(); App.go('home'); App.setMode('night'); }
       return;
     }
-    if (idleSec === App.idle.home && App.current !== 'home') { App.closeSheet(); App.go('home'); }
-    if (idleSec >= App.idle.ambient) {
+    if (s.home && idleSec === s.home && App.current !== 'home') { App.closeSheet(); App.go('home'); }
+    if (s.ambient && idleSec >= s.ambient) {
       App.closeSheet();
       App.go('home');
       App.setMode(App.isNight() ? 'night' : 'ambient');

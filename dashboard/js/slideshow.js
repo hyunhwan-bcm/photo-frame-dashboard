@@ -69,6 +69,7 @@
   App.Slideshow = function (el, opts) {
     this.el = el;
     this.o = Object.assign({ layout: 'auto', interval: 15000, captions: true }, opts || {});
+    if (App.idle.slide) this.o.interval = App.idle.slide * 1000;
     this.recent = [];
     this.history = [];
     this.count = 0;

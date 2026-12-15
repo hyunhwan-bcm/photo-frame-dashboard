@@ -14,5 +14,6 @@ import './views/control.js';
 import './views/agents.js';
 import './views/hn.js';
 import './views/weather.js';
+import './views/settings.js';
 import './views/ambient.js';
 import './diag.js';
