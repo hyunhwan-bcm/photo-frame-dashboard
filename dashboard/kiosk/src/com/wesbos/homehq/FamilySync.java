@@ -189,7 +189,7 @@ final class FamilySync {
           byte[] news = get(NEWS_URL);
           JSONArray list = new JSONArray(new String(news, StandardCharsets.UTF_8)); // only keep a valid list
           writeAtomically(newsFile(c), news);
-          detail = "기사 " + list.length() + "개";
+          detail = list.length() + " stories";
         }
       });
       step("weather", new Job() {
@@ -197,7 +197,7 @@ final class FamilySync {
           byte[] scw = get(SCW_URL);
           if (!new String(scw, StandardCharsets.UTF_8).contains("<rss")) throw new IOException("not an RSS feed");
           writeAtomically(scwFile(c), scw);
-          detail = "Space City Weather 최신 글";
+          detail = "Space City Weather";
         }
       });
       final String immich = p.getString(PREF_IMMICH_URL, null), key = p.getString(PREF_IMMICH_KEY, null);
@@ -253,7 +253,7 @@ final class FamilySync {
       page = next.isEmpty() || "null".equals(next) ? 0 : Integer.parseInt(next);
     }
     writeAtomically(immichFile(c), out.toString().getBytes(StandardCharsets.UTF_8));
-    detail = "Immich 사진·동영상 " + out.length() + "개";
+    detail = out.length() + " photos and videos (Immich)";
     Log.i(TAG, "immich: " + out.length() + " assets");
   }
 
@@ -288,7 +288,7 @@ final class FamilySync {
     String text = new String(body, StandardCharsets.UTF_8);
     if (!text.contains("BEGIN:VCALENDAR")) throw new IOException("not an iCalendar file");
     writeAtomically(calendarFile(c), body);
-    detail = "일정 " + (text.split("BEGIN:VEVENT", -1).length - 1) + "개";
+    detail = (text.split("BEGIN:VEVENT", -1).length - 1) + " events";
     Log.i(TAG, "calendar: " + body.length + " bytes");
   }
 
@@ -357,7 +357,7 @@ final class FamilySync {
       }
     }
     writeAtomically(shoppingFile(c), out.toString().getBytes(StandardCharsets.UTF_8));
-    detail = "항목 " + out.length() + "개";
+    detail = out.length() + " items";
     Log.i(TAG, "note: " + out.length() + " items");
   }
 
@@ -468,7 +468,7 @@ final class FamilySync {
         missing.add(ph);
       }
     }
-    detail = "iCloud 앨범 " + wanted.size() + "개, 받는 중 " + missing.size() + "개";
+    detail = wanted.size() + " in iCloud album, " + missing.size() + " downloading";
     Log.i(TAG, "album: " + wanted.size() + " photos, " + missing.size() + " to download into " + dir);
     for (int i = 0; i < missing.size(); i += BATCH) {
       List<JSONObject> batch = missing.subList(i, Math.min(missing.size(), i + BATCH));

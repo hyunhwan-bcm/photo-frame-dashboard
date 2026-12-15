@@ -61,7 +61,7 @@ import ICAL from 'ical.js';
 
   function toEvent(id, title, loc, notes, start, end, allDay) {
     return {
-      id: id, title: title || '(제목 없음)', people: D.ALL.slice(),
+      id: id, title: title || '(No title)', people: D.ALL.slice(),
       start: start, end: end, allDay: allDay,
       loc: loc || undefined, notes: notes || undefined
     };
@@ -105,7 +105,7 @@ import ICAL from 'ical.js';
       });
       out.sort(function (a, b) { return a.start - b.start; });
       // One shared lane until each family member gets their own calendar.
-      D.people = [{ id: 'home', name: '우리 가족', color: '#2D5BFF', rgb: '45 91 255', ink: '#FFFFFF', home: true, status: 'Home' }];
+      D.people = [{ id: 'home', name: 'Family', color: '#2D5BFF', rgb: '45 91 255', ink: '#FFFFFF', home: true, status: 'Home' }];
       D.ALL = ['home'];
       out.forEach(function (e) { e.people = ['home']; });
       D.events = out;
